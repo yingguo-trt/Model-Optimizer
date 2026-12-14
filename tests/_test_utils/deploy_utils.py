@@ -77,6 +77,7 @@ def _run_deploy_via_subprocess(backend: str, **parameters) -> None:
     tests_dir = Path(__file__).resolve().parents[1]
     env = {
         **os.environ,
+        "PYTHONUNBUFFERED": "1",
         "PYTHONPATH": os.pathsep.join(
             [str(tests_dir), str(tests_dir.parent), os.environ.get("PYTHONPATH", "")]
         ),
