@@ -332,6 +332,29 @@ class ModelDeployer:
         else:
             raise ValueError(f"Unknown backend: {self.backend}")
 
+    def _load_hf_tokenizer(self):
+        # Deferred import: transformers is a heavy optional dependency not always present.
+        from transformers import AutoTokenizer
+
+        source = self._tokenizer_source()
+        return AutoTokenizer.from_pretrained(
+            source, **self._resolved_load_kwargs(source, for_tokenizer=True)
+        )
+
+    @staticmethod
+    def _has_chat_template(tokenizer):
+        if getattr(tokenizer, "chat_template", None) is not None:
+            return True
+        inner = getattr(tokenizer, "tokenizer", None)
+        return inner is not None and getattr(inner, "chat_template", None) is not None
+
+    def _trtllm_prompt_renderer(self, llm):
+        """Reuse the tokenizer TensorRT-LLM loaded; fall back to HF if unavailable."""
+        tokenizer = getattr(llm, "tokenizer", None)
+        if tokenizer is not None and hasattr(tokenizer, "apply_chat_template"):
+            return tokenizer
+        return self._load_hf_tokenizer()
+
     def _deploy_trtllm_impl(self):
         """Run TensorRT-LLM deploy (used by subprocess in run())."""
         from tensorrt_llm import LLM, SamplingParams
@@ -363,13 +386,11 @@ class ModelDeployer:
             llm_kwargs["speculative_config"] = EagleDecodingConfig(**spec_config)
         llm = LLM(**llm_kwargs)
         try:
-            # Transformers and multimodal helpers are optional deployment dependencies.
-            from transformers import AutoTokenizer
-
             tokenizer_model = self.base_model or self.model_id
             raw_prompts = [self.input_config["prompt"]] if self.input_config else COMMON_PROMPTS
             template_kwargs = self.chat_kwargs.get("chat_template_kwargs", {})
             if "image" in self.input_config:
+                # Transformers and multimodal helpers are optional deployment dependencies.
                 from tensorrt_llm.inputs import async_build_multimodal_prompt
                 from transformers import AutoConfig, AutoProcessor
 
@@ -392,10 +413,7 @@ class ModelDeployer:
                     )
                 ]
             else:
-                source = self._tokenizer_source()
-                tokenizer = AutoTokenizer.from_pretrained(
-                    source, **self._resolved_load_kwargs(source, for_tokenizer=True)
-                )
+                tokenizer = self._trtllm_prompt_renderer(llm)
                 prompts = (
                     [
                         tokenizer.apply_chat_template(
@@ -406,7 +424,7 @@ class ModelDeployer:
                         )
                         for prompt in raw_prompts
                     ]
-                    if tokenizer.chat_template is not None
+                    if self._has_chat_template(tokenizer)
                     else raw_prompts
                 )
             outputs = llm.generate(prompts, sampling_params)
@@ -513,13 +531,7 @@ class ModelDeployer:
             tokenizer = getattr(manager, "tokenizer", None)
             if tokenizer is not None and hasattr(tokenizer, "apply_chat_template"):
                 return tokenizer
-        # Deferred import: transformers is a heavy optional dependency not always present.
-        from transformers import AutoTokenizer
-
-        source = self._tokenizer_source()
-        return AutoTokenizer.from_pretrained(
-            source, **self._resolved_load_kwargs(source, for_tokenizer=True)
-        )
+        return self._load_hf_tokenizer()
 
     def _deploy_sglang_impl(self):
         """Run SGLang deploy (used by subprocess in run())."""
