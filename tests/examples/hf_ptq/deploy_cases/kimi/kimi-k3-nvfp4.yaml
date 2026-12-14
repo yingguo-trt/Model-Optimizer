@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Source: https://huggingface.co/nvidia/Kimi-K3-NVFP4
+# KimiK3ForConditionalGeneration (~1.5 TiB weights, MIXED_PRECISION FP8_PB_WO + NVFP4; requires 8x B300 / SM103).
+test_kimi:
+  - model_id: nvidia/Kimi-K3-NVFP4
+    tensor_parallel_size: 8
+    mini_sm: 103
+    backends:
+      vllm:
+        engine_kwargs:
+          trust_remote_code: true
+          quantization: modelopt_mixed
+          moe_backend: flashinfer_trtllm
+          gpu_memory_utilization: 0.90
+          max_model_len: 4096
+          max_num_batched_tokens: 8192
+          max_num_seqs: 32
+          kv_cache_dtype: fp8
+          enable_prefix_caching: true
+          enable_chunked_prefill: true
+        sampling_kwargs:
+          temperature: 0.8
+          top_p: 0.9
+      sglang:
+        engine_kwargs:
+          trust_remote_code: true
+          context_length: 4096
+          mem_fraction_static: 0.85
+          moe_runner_backend: flashinfer_trtllm
+      trtllm:
+        engine_kwargs:
+          trust_remote_code: true
+          enable_attention_dp: false
+          moe_expert_parallel_size: 8
+          max_batch_size: 8
+          max_num_tokens: 4096
+          max_seq_len: 4096
+          disable_overlap_scheduler: false
+          enable_chunked_prefill: true
+          cuda_graph_config:
+            enable_padding: true
+            max_batch_size: 8
+          moe_config:
+            backend: CUTLASS
+            max_num_tokens: 131072
+            use_low_precision_moe_combine: true
+          kv_cache_config:
+            enable_block_reuse: false
+            free_gpu_memory_fraction: 0.25
+            tokens_per_block: 64
+        sampling_kwargs:
+          max_tokens: 32
