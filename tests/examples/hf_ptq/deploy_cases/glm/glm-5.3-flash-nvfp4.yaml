@@ -41,6 +41,7 @@ test_glm:
           moe_expert_parallel_size: 4
           enable_attention_dp: false
           enable_chunked_prefill: true
+          disable_mm_encoder: true
           max_batch_size: 8
           max_num_tokens: 4096
           max_seq_len: 4096
@@ -48,7 +49,8 @@ test_glm:
             enable_padding: true
             max_batch_size: 8
           kv_cache_config:
-            dtype: fp8
+            dtype: auto
+            tokens_per_block: 128
             enable_block_reuse: false
             free_gpu_memory_fraction: 0.5
         sampling_kwargs:
