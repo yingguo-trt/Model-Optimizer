@@ -19,6 +19,9 @@ test_glm:
           enable_chunked_prefill: true
           max_num_seqs: 32
           gpu_memory_utilization: 0.90
+          limit_mm_per_prompt:
+            image: 0
+            video: 0
         sampling_kwargs:
           temperature: 0.8
           top_p: 0.9
