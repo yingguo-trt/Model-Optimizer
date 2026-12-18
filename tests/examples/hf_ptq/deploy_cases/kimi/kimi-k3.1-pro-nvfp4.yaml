@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Source: https://huggingface.co/nvidia/Kimi-K3.1-Pro-NVFP4
+# KimiK31ForConditionalGeneration (~1.5 TiB weights, MIXED_PRECISION MXFP8 + NVFP4; requires 8x B300 / SM103).
+# TRT-LLM modeling_v2 NVFP4 target requires a DFlash2 drafter checkpoint and is omitted from this base case.
+test_kimi:
+  - model_id: nvidia/Kimi-K3.1-Pro-NVFP4
+    tensor_parallel_size: 8
+    mini_sm: 103
+    backends:
+      vllm:
+        engine_kwargs:
+          trust_remote_code: true
+          max_model_len: 4096
+          max_num_seqs: 32
+        sampling_kwargs:
+          temperature: 0.8
+          top_p: 0.9
+      sglang:
+        engine_kwargs:
+          trust_remote_code: true
+          context_length: 4096
+          max_running_requests: 32
