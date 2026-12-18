@@ -526,3 +526,47 @@ def test_deepseek_v4_engine_version_gates(
     else:
         test_fn(command)
         assert ran == [(model_id, backend)]
+
+
+@pytest.mark.parametrize(
+    ("model_id", "backend", "installed_version", "should_skip"),
+    [
+        ("nvidia/Kimi-K3-NVFP4", "vllm", "0.28.0", True),
+        ("nvidia/Kimi-K3-NVFP4", "vllm", "0.29.0", False),
+        ("nvidia/Kimi-K3-NVFP4", "sglang", "0.5.17", True),
+        ("nvidia/Kimi-K3-NVFP4", "sglang", "0.5.18", False),
+        ("nvidia/Kimi-K3-NVFP4", "trtllm", "1.3.0rc27", True),
+        ("nvidia/Kimi-K3-NVFP4", "trtllm", "1.3.0rc28", False),
+        ("nvidia/Kimi-K3-NVFP4", "trtllm", "1.3.0rc28.dev2+g1234", False),
+        ("nvidia/Kimi-K3.1-Pro-NVFP4", "vllm", "0.34.0", True),
+        ("nvidia/Kimi-K3.1-Pro-NVFP4", "vllm", "0.35.0", False),
+        ("nvidia/Kimi-K3.1-Pro-NVFP4", "sglang", "0.5.23", True),
+        ("nvidia/Kimi-K3.1-Pro-NVFP4", "sglang", "1.0.0", False),
+        ("nvidia/Kimi-K2.7-Code-NVFP4", "vllm", "0.28.0", False),
+        ("nvidia/Kimi-K3-NVFP4", "vllm", None, False),
+        ("nvidia/Kimi-K3.1-Pro-NVFP4", "vllm", "custom-nightly", False),
+    ],
+)
+def test_kimi_k3_engine_version_gates(
+    monkeypatch, model_id, backend, installed_version, should_skip
+):
+    def _fake_version(package):
+        if installed_version is None:
+            raise importlib.metadata.PackageNotFoundError(package)
+        return installed_version
+
+    monkeypatch.setattr(importlib.metadata, "version", _fake_version)
+    ran = []
+    command = SimpleNamespace(
+        model_id=model_id,
+        backend=backend,
+        run=lambda: ran.append((model_id, backend)),
+    )
+
+    if should_skip:
+        with pytest.raises(pytest.skip.Exception):
+            deploy.test_kimi(command)
+        assert not ran
+    else:
+        deploy.test_kimi(command)
+        assert ran == [(model_id, backend)]

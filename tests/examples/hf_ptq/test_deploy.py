@@ -295,6 +295,12 @@ def test_phi(command):
 
 
 def test_kimi(command):
+    if command.model_id == "nvidia/Kimi-K3-NVFP4":
+        _skip_if_engine_older(
+            command, {"vllm": "0.29.0", "sglang": "0.5.18", "trtllm": "1.3.0rc28"}
+        )
+    elif command.model_id == "nvidia/Kimi-K3.1-Pro-NVFP4":
+        _skip_if_engine_older(command, {"vllm": "0.35.0", "sglang": "1.0.0"})
     if command.model_id == "nvidia/Kimi-K2.6-Eagle3" and command.backend in {"trtllm", "sglang"}:
         draft = _local_eagle_draft(command.model_id)
         if draft is not None:
